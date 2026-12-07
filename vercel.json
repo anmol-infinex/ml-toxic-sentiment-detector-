@@ -3,7 +3,7 @@
   "framework": null,
   "functions": {
     "api/index.py": {
-      "includeFiles": "{models/sentiment.json.gz,api/workbench.html,detector.py,preprocess.py,vocabulary.py,inference.py}",
+      "includeFiles": "{triage/**,models/sentiment.json.gz,api/workbench.html,detector.py,preprocess.py,vocabulary.py,inference.py}",
       "maxDuration": 60
     }
   },

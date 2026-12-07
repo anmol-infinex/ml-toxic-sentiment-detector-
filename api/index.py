@@ -6,14 +6,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from detector import classify_sentence
 from inference import load_model
 from preprocess import normalize_tokens
 
-app = FastAPI(title="ML Toxic Sentiment Detector", version="2.0")
+from triage.analyze import triage
+from triage.spam_model import load as load_spam
+
+app = FastAPI(title="MailLens · Phishing triage", version="1.0")
 try:
     MODEL = load_model()
 except (OSError, ValueError, KeyError):
@@ -29,19 +32,19 @@ class PredictionRequest(BaseModel):
 def root(request: Request):
     if "text/html" in request.headers.get("accept", ""):
         return FileResponse(ROOT / "api" / "workbench.html")
-    return {**health(), "service": app.title, "message": 'POST JSON {"text":"..."} to /predict'}
+    return {**health(), "service": app.title, "endpoints": ["/triage/text", "/triage/email"]}
 
 
 @app.get("/health")
 def health():
-    if MODEL is None:
-        raise HTTPException(status_code=503, detail="Model unavailable")
-    return {"status": "healthy", "model": "bundled-tfidf-logreg-v2"}
+    load_spam()
+    return {"status": "healthy", "model": "sms-tfidf-logreg-v1"}
 
 
-@app.post("/predict")
+@app.post("/predict", include_in_schema=False)
 def predict(request: PredictionRequest):
-    health()
+    if MODEL is None:
+        raise HTTPException(status_code=503, detail="Legacy model unavailable")
     text = request.text.strip()
     if not text or not any(any(c.isalpha() for c in t) for t in normalize_tokens(text)):
         raise HTTPException(status_code=400, detail="Enter a sentence containing English words.")
@@ -49,3 +52,30 @@ def predict(request: PredictionRequest):
     return {"text": text, "prediction": result["label"], "confidence": result["confidence"],
             "model_probability": result["model_probability"], "bad_terms": result["bad_terms"],
             "source": result["source"]}
+
+
+class Message(BaseModel):
+    text: str = Field(min_length=1, max_length=20000)
+
+
+@app.post("/triage/text")
+def analyze_text(message: Message):
+    if not message.text.strip():
+        raise HTTPException(400, "Enter a message to analyze.")
+    return JSONResponse(triage(message.text.encode()), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/triage/email")
+async def analyze_email(request: Request):
+    if request.headers.get("content-type", "").split(";")[0] != "message/rfc822":
+        raise HTTPException(415, "Send the original .eml bytes as message/rfc822.")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 512 * 1024:
+            raise HTTPException(413, "Email files must be 512 KiB or smaller.")
+        raw.extend(chunk)
+    try:
+        report = triage(bytes(raw), email_mode=True)
+    except (ValueError, RecursionError, IndexError, UnicodeError) as exc:
+        raise HTTPException(400, "Unable to parse this email. Check the file or paste the message text.") from exc
+    return JSONResponse(report, headers={"Cache-Control": "no-store"})

@@ -1,61 +1,77 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f6f5ef"><title>Sentiment Lab · Anmol Rathod</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101c26"><title>MailLens | Phishing triage</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#1c3029;font:16px/1.55 "DM Sans",system-ui,sans-serif}main,nav,footer{max-width:1060px;margin:auto;padding:0 28px}header{border-bottom:1px solid #d2d8cb}nav{height:70px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:750;letter-spacing:-.04em;display:flex;align-items:center;gap:10px}.mark{background:#244e41;color:#dbf794;width:32px;height:32px;display:grid;place-items:center;border-radius:9px}a{color:inherit;text-underline-offset:4px}nav a,footer{font-size:14px}.intro{margin:62px 0 32px}.intro h1{font:500 clamp(45px,8vw,83px)/1.04 Georgia,serif;letter-spacing:-.062em;margin:0 0 14px}.intro p{max-width:600px;color:#4e6057;margin:0}.desk{display:grid;grid-template-columns:1.12fr 1fr;gap:18px;align-items:stretch}.pane{border:1px solid #d2d8cb;border-radius:17px;background:#fffefa;padding:26px}label,h2{font-size:18px;font-weight:700;margin:0}.fieldhead,.resulthead{display:flex;align-items:center;justify-content:space-between;gap:6px}.count,small{font:12px/1.5 ui-monospace,monospace;color:#52655a}textarea{border:1px solid #a3b0a1;border-radius:10px;resize:vertical;width:100%;min-height:155px;background:#fffefa;color:inherit;padding:14px;font:inherit;margin:15px 0 10px}textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #709e46;outline-offset:3px}button{font:inherit;cursor:pointer}.examples{display:flex;flex-wrap:wrap;gap:6px}.examples button{font-size:12px;border-radius:16px;background:#f1f3e9;border:1px solid #d5ddcb;color:#334d3c;padding:5px 10px}.primary{margin-top:23px;padding:12px 19px;border:0;border-radius:9px;color:white;background:#244e41;font-weight:650}.primary:hover{background:#183e31}.primary:disabled{opacity:.65}.out{background:#193d33;color:#f6f8ef;border-color:#193d33;display:flex;flex-direction:column}.out small{color:#d0dece}.outcome{font:normal clamp(35px,5vw,55px)/1.1 Georgia,serif;letter-spacing:-.045em;margin:32px 0 12px}.out p{color:#deeadc;font-size:15px;margin:0}.track{height:10px;display:flex;background:#688373;border-radius:99px;overflow:hidden;margin:21px 0 7px}.track span{height:100%}.good{background:#c8e996}.bad{background:#f6b59f}.legend{display:flex;justify-content:space-between;font-size:12px}.details{border-top:1px solid #4a685a;margin-top:20px;padding-top:14px}.error{color:#962e23;margin:12px 0 0}.error:empty{display:none}footer{display:flex;justify-content:space-between;gap:16px;margin:35px auto;padding-top:18px;border-top:1px solid #d2d8cb;color:#53665b}footer span{font-size:13px}[hidden]{display:none!important}@media(max-width:720px){.desk{grid-template-columns:1fr}.intro{margin:38px 0 24px}.pane{padding:20px}.out{min-height:220px}main,nav,footer{padding-left:18px;padding-right:18px}footer{flex-wrap:wrap}}
-</style></head>
-<body><header><nav><div class="brand"><span class="mark" aria-hidden="true">∿</span>Sentiment Lab</div><a href="/docs">API docs ↗</a></nav></header>
-<main><section class="intro"><h1>Read the tone.</h1><p>Check an English sentence for positive, negative, or harmful language. See how the model scored it and which terms it flagged.</p></section>
-<div class="desk"><form class="pane" id="form"><div class="fieldhead"><label for="message">Your text</label><span class="count" id="count">0 / 1500</span></div>
-<textarea id="message" required maxlength="1500" placeholder="Type a sentence or try an example…"></textarea>
-<div class="examples" aria-label="Example sentences"><button type="button" data-text="Thank you for helping me.">Appreciation</button><button type="button" data-text="That was a cruel and hurtful thing to say.">Hostility</button><button type="button" data-text="It started well, but the ending was terrible.">Mixed tone</button></div>
-<button id="analyze" class="primary" type="submit">Analyze text →</button><p id="error" class="error" role="alert"></p></form>
-<section class="pane out" aria-live="polite" aria-atomic="true"><div class="resulthead"><h2>Analysis</h2><small>EN / binary</small></div><div id="outcome" class="outcome">Awaiting text</div><p id="summary">Your prediction will appear here.</p>
-<div id="scores" hidden><div class="track" aria-hidden="true"><span id="positive" class="good"></span><span id="negative" class="bad"></span></div><div class="legend"><span id="goodScore"></span><span id="badScore"></span></div><p class="details" id="terms"></p></div></section></div></main>
-<footer><span>TF-IDF + logistic regression · English sentiment</span><a href="https://github.com/anmol-infinex/ml-toxic-sentiment-detector-">Anmol Rathod · GitHub ↗</a></footer>
+*{box-sizing:border-box}body{margin:0;background:#f1f3f3;color:#142532;font:15px/1.55 "Inter",system-ui,sans-serif}header{background:#101c26;color:#f6fafb}nav,main,footer{max-width:1150px;margin:auto;padding:0 28px}nav{height:64px;display:flex;align-items:center;justify-content:space-between}a{color:inherit;text-underline-offset:4px}.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700;letter-spacing:-.06em}.mark{color:#74ddbd;font:700 26px monospace}nav a{color:#bfd4d7;font-size:13px}.hero{padding:42px 0 26px}.hero h1{margin:0;font-size:clamp(40px,6vw,66px);line-height:1.06;letter-spacing:-.065em}.hero p{margin:12px 0 0;color:#4f606a;max-width:710px}.grid{display:grid;grid-template-columns:minmax(0,1.23fr) minmax(0,.85fr);gap:20px;align-items:start}.card{background:#fff;border:1px solid #cad4d6;border-radius:14px;padding:23px}h2,h3,p{margin:0}h2{font-size:21px;letter-spacing:-.04em}h3{font-size:15px}label{display:block;margin-bottom:6px;font-weight:650}textarea{display:block;width:100%;min-height:172px;resize:vertical;padding:13px;border:1px solid #9eafb5;border-radius:7px;font:inherit;line-height:1.5}button{cursor:pointer;font:inherit;color:inherit;border:0}.tabs,.examples,.subhead,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tabs{margin:16px 0;background:#eff3f3;border-radius:7px;padding:4px;width:fit-content}.tabs button{padding:6px 13px;border-radius:5px;font-size:13px;background:transparent}.tabs [aria-pressed=true]{background:#18313d;color:white}.examples{margin:10px 0 14px;font-size:12px;color:#4b6269}.examples button,.download{background:#fff;border:1px solid #c3d2d3;border-radius:5px;padding:4px 9px}.go{background:#04594d;color:white;border-radius:7px;padding:11px 17px;font-weight:650;margin:10px 0 5px}.go:disabled{opacity:.55}.hint,footer{font-size:12px;color:#54676f}.hint{margin-top:6px}.error{color:#983b28}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #027e83;outline-offset:3px}.verdict{background:#142934;color:#eef8f8;border-radius:14px;padding:23px}.verdict h2{color:#c4d9de}.score{font:550 66px/1.05 "Inter",system-ui,sans-serif;letter-spacing:-.08em;margin:18px 0 6px}.score small{font:400 18px monospace;color:#adc6c9;letter-spacing:0}.priority{font-size:17px;font-weight:700;color:#87e2c9}.priority[data-level=High]{color:#ffaf91}.priority[data-level=Review]{color:#f6d382}.verdict p{margin-top:8px;font-size:14px;color:#d0dfe1}.rail{height:6px;background:#304d58;border-radius:4px;margin-top:18px;overflow:hidden}.rail span{display:block;height:100%;background:#83dac4}.rail span[data-level=High]{background:#ffaf91}.rail span[data-level=Review]{background:#f6d382}.report{margin-top:20px}.subhead{justify-content:space-between}.download{font-size:13px}.finding{display:grid;grid-template-columns:1fr auto;gap:3px 15px;border-top:1px solid #dde4e6;padding:12px 0}.finding p{grid-column:1;font-size:14px;color:#55666c;overflow-wrap:anywhere}.points{grid-column:2;grid-row:1/3;font:600 13px monospace;color:#38545e}.list{padding:12px 0 0}.fields{border-top:1px solid #cbd7d9;padding-top:14px;margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.fields dt{font-weight:650;font-size:13px}.fields dd{margin:3px 0;font:13px/1.5 monospace;overflow-wrap:anywhere}.file{background:#f3f6f6;padding:18px;border:1px dashed #a0b4b7;border-radius:8px}input{max-width:100%}details{margin-top:16px;font-size:13px;color:#475e66}summary{cursor:pointer;font-weight:650}footer{justify-content:space-between;margin:22px auto 32px}button:hover{filter:brightness(.94)}[hidden]{display:none!important}@media(max-width:740px){.grid{grid-template-columns:1fr}.hero{padding:26px 0 18px}main,nav,footer{padding-left:15px;padding-right:15px}.card,.verdict{padding:17px}.score{font-size:52px}}
+</style></head><body>
+<header><nav><div class="brand"><span class="mark" aria-hidden="true">⌁</span>MailLens</div><a href="/docs">API documentation ↗</a></nav></header>
+<main><section class="hero"><h1>Phishing triage</h1><p>Inspect a suspicious message, trace the evidence behind its priority, and export a report for review.</p></section>
+<div class="grid"><form id="form" class="card"><h2>Inspect a message</h2>
+<div class="tabs" role="group" aria-label="Input format"><button type="button" id="textMode" aria-pressed="true">Paste text</button><button type="button" id="emlMode" aria-pressed="false">Upload .eml</button></div>
+<div id="textPane"><label for="message">Message text</label><textarea id="message" maxlength="20000" placeholder="Paste the message as you received it…"></textarea>
+<div class="examples">Try a case <button type="button" id="suspicious">Account alert</button><button type="button" id="benign">Security reminder</button></div></div>
+<div id="filePane" class="file" hidden><label for="upload">Original email file</label><input id="upload" type="file" accept=".eml,message/rfc822"><p class="hint">Up to 512 KiB. Includes headers, link destinations and attachment names.</p><div class="examples"><button type="button" id="sampleEmail">Try a sample email</button><span id="sampleStatus"></span></div></div>
+<button id="run" class="go" type="submit">Analyze message →</button><p class="hint">Submitted to the backend for static analysis. Links stay unopened.</p><p id="error" class="error" role="alert"></p></form>
+<section class="verdict" aria-live="polite"><h2>Triage priority</h2><div class="score"><span id="number">—</span> <small>/ 100</small></div><div id="priority" class="priority">Awaiting message</div><p id="action">Run an analysis to see which indicators contribute to the score.</p><div class="rail"><span id="meter" style="width:0"></span></div></section></div>
+<section class="card report" id="report" hidden><div class="subhead"><h2>Evidence report</h2><button type="button" class="download" id="download">Download JSON ↓</button></div>
+<div id="findings" class="list"></div><dl class="fields" id="fields"></dl></section>
+<details><summary>How scoring works</summary><p>Each distinct indicator adds points once, up to 100. Scores of 15–49 need review and 50–100 get high priority. A low score can still miss phishing. An SMS spam classifier contributes at most 10 points to short pasted messages. Email authentication results come from the supplied headers and require independent verification. The tool reads attachment names only.</p></details></main>
+<footer><span>MailLens · Static message analysis</span><a href="https://github.com/anmol-infinex/ml-toxic-sentiment-detector-">Source &amp; evaluation ↗</a></footer>
 <script>
-const el = id => document.getElementById(id);
-const message = el('message');
-let revision = 0;
-function changed() {
-  revision++;
-  el('count').textContent = message.value.length + ' / 1500';
-  el('error').textContent = '';
-  el('outcome').textContent = 'Awaiting text';
-  el('summary').textContent = 'Your prediction will appear here.';
-  el('scores').hidden = true;
+const byId=id=>document.getElementById(id);
+let mode='text', revision=0, last=null, demoFile=null;
+function clearResult(){
+  revision++;last=null;byId('report').hidden=true;byId('error').textContent='';
+  byId('number').textContent='—';byId('priority').textContent='Awaiting message';byId('priority').dataset.level='';
+  byId('meter').style.width='0';byId('action').textContent='Run an analysis to see which indicators contribute to the score.';
 }
-message.addEventListener('input', changed);
-document.querySelectorAll('[data-text]').forEach(button => button.onclick = () => {
-  message.value = button.dataset.text; changed(); message.focus();
-});
-el('form').onsubmit = async event => {
-  event.preventDefault();
-  const current = revision;
-  const button = el('analyze');
-  button.disabled = true; button.textContent = 'Analyzing…';
-  el('error').textContent = ''; el('scores').hidden = true;
-  el('outcome').textContent = 'Analyzing…'; el('summary').textContent = '';
-  try {
-    const response = await fetch('/predict', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:message.value})});
-    if (current !== revision) return;
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw Error(typeof data.detail === 'string' ? data.detail : 'Prediction unavailable. Please try again.');
-    }
-    const data = await response.json();
-    if (current !== revision) return;
-    const good = Math.round(100 * data.model_probability.good);
-    el('outcome').textContent = data.prediction === 'good' ? 'Good' : 'Bad';
-    el('summary').textContent = 'Combined model and rule score: ' + Math.round(100 * data.confidence) + '%. Raw model scores below.';
-    el('positive').style.width = good + '%'; el('negative').style.width = (100-good) + '%';
-    el('goodScore').textContent = 'Good ' + good + '%'; el('badScore').textContent = 'Bad ' + (100-good) + '%';
-    el('terms').textContent = data.bad_terms.length ? 'Flagged terms: ' + data.bad_terms.join(', ') : 'No terms flagged by the rules.';
-    el('scores').hidden = false;
-  } catch (err) {
-    if (current === revision) { el('outcome').textContent = 'No result'; el('summary').textContent = ''; el('error').textContent = err.message; }
-  } finally { button.disabled = false; button.textContent = 'Analyze text →'; }
+function selectMode(next){
+  mode=next;clearResult();byId('textPane').hidden=mode!=='text';byId('filePane').hidden=mode!=='email';
+  byId('textMode').setAttribute('aria-pressed',String(mode==='text'));byId('emlMode').setAttribute('aria-pressed',String(mode==='email'));
+}
+byId('textMode').onclick=()=>selectMode('text');byId('emlMode').onclick=()=>selectMode('email');
+byId('message').oninput=clearResult;byId('upload').onchange=()=>{demoFile=null;byId('sampleStatus').textContent='';clearResult();};
+byId('sampleEmail').onclick=()=>{
+  const lines=['From: Campus Services <notices@campus.example>','To: student@example.org','Reply-To: help@external.example','Subject: Account review','MIME-Version: 1.0','Content-Type: text/html; charset=utf-8','','<p>Final warning. Enter your password through the campus portal.</p><a href="https://review.example/account">https://campus.example</a>'];
+  demoFile=new File([lines.join('\r\n')],'campus-alert.eml',{type:'message/rfc822'});
+  byId('upload').value='';clearResult();byId('sampleStatus').textContent='campus-alert.eml selected';
+};
+function sample(value){byId('message').value=value;clearResult();byId('message').focus();}
+byId('suspicious').onclick=()=>sample('Final warning: your account is locked. Enter your password at https://account-check.example to restore access immediately.');
+byId('benign').onclick=()=>sample('Security reminder: never share your password or verification code. Use the official app to review account activity.');
+function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
+function show(data){
+  last=data;byId('number').textContent=data.score;byId('priority').textContent=data.priority+' priority';
+  byId('priority').dataset.level=data.priority;byId('meter').dataset.level=data.priority;byId('meter').style.width=data.score+'%';byId('action').textContent=data.action;
+  const list=byId('findings');list.replaceChildren();
+  if(!data.evidence.length)list.append(node('p','No configured indicators matched this input.'));
+  for(const item of data.evidence){const row=node('div','','finding');row.append(node('h3',item.title),node('p',item.detail),node('span','+'+item.points,'points'));list.append(row);}
+  const fields=byId('fields');fields.replaceChildren();
+  function detail(name,value){const row=node('div','');row.append(node('dt',name),node('dd',value));fields.append(row);}
+  detail('Link destinations',data.domains.join(', ')||'None detected');
+  if(data.source==='EML'){
+    detail('Sender / reply domains',(data.headers.from_domain||'Missing')+' / '+(data.headers.reply_domain||'Unspecified'));
+    detail('Reported authentication · unverified',data.headers.reported_auth.join(', ')||'No reported results');
+    detail('Attachment names',data.attachments.join(', ')||'None detected');
+  }
+  if(data.sms_spam_score!==null)detail('SMS spam model score',Math.round(data.sms_spam_score*100)+'%');
+  detail('Input SHA-256',data.sha256);byId('report').hidden=false;
+}
+byId('form').onsubmit=async event=>{
+  event.preventDefault();clearResult();const current=revision, file=byId('upload').files[0]||demoFile, text=byId('message').value;
+  try{
+    if(mode==='email'&&(!file||file.size>524288))throw Error('Choose an .eml file up to 512 KiB.');
+    if(mode==='text'&&!text.trim())throw Error('Paste a message first.');
+    byId('run').disabled=true;byId('run').textContent='Analyzing…';
+    const response=await fetch('/triage/'+mode,{method:'POST',headers:{'Content-Type':mode==='text'?'application/json':'message/rfc822'},body:mode==='text'?JSON.stringify({text}):file});
+    const data=await response.json();
+    if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Unable to analyze that input.');
+    if(current===revision)show(data);
+  }catch(error){if(current===revision)byId('error').textContent=error.message;}
+  finally{byId('run').disabled=false;byId('run').textContent='Analyze message →';}
+};
+byId('download').onclick=()=>{
+  if(!last)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='maillens-'+last.sha256.slice(0,12)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 };
 </script></body></html>

@@ -1,43 +1,52 @@
-# ML Toxic Sentiment Detector
+# MailLens · Explainable phishing triage
 
-[Try Sentiment Lab](https://ml-toxic-sentiment-detector.vercel.app/) · [API documentation](https://ml-toxic-sentiment-detector.vercel.app/docs)
+A defensive workbench for reviewing suspicious text messages and original email files. [Open the workbench](https://ml-toxic-sentiment-detector.vercel.app/) or [explore the API](https://ml-toxic-sentiment-detector.vercel.app/docs).
 
-Enter an English sentence to get a **Good** or **Bad** prediction, raw model scores and any terms matched by the rules. “Bad” covers negative sentiment, insults and selected security-related phrases. A negative review or a mention of malware can receive this label without being abusive.
+## Two-minute demonstration
 
-## Backend
+1. Run **Account alert** and **Security reminder** in the text workspace. Compare the matched evidence and the review priority.
+2. Select **Upload .eml → Try a sample email → Analyze message**. The inert sample uses reserved example domains. Inspect the displayed link versus the actual destination and the different reply domain.
+3. Download the JSON report. It includes the input SHA-256, evidence and point contributions, defanged destination domains and recommended next action. Hashes reference the exact submitted bytes. Keep review reports private when they include message metadata.
 
-The FastAPI service loads a trained, compressed TF-IDF and logistic regression model. The word and character features, IDF values, weights and intercept are bundled with the deployment. Training runs offline. Negation, contrast and phrase rules adjust the final score. The displayed combined score is a heuristic and has not been calibrated as a probability of correctness.
+## How an investigation works
+
+FastAPI accepts up to 20,000 characters of pasted text or 512 KiB of RFC 5322 email. The Python standard library decodes MIME alternatives and parses HTML as data. MailLens extracts link hosts, anchor-label mismatches, sender and reply domains, declared authentication results, and attachment names. Message links are never fetched and attachments are never executed. The app has no case database and sends no messages to reputation services.
+
+A deterministic scoring policy counts each indicator once and caps the sum at 100. Scores below 15 are low priority, 15–49 warrant review, and 50 or more are high priority. Each contribution appears in the report. Thresholds are design choices. Ordinary newsletters can use tracking redirects; third-party ticket systems can have different reply domains. Authentication-Results fields are unverified claims from the uploaded message ([RFC 8601](https://www.rfc-editor.org/rfc/rfc8601)). MailLens does not verify DKIM signatures, inspect attachment contents, or establish that a destination is safe.
+
+The secondary TF-IDF + logistic regression model recognizes spam-like language in short English messages. It adds 10 points only when its score reaches 0.8. The email workflow uses static evidence. The prior sentiment endpoint remains available for existing clients.
+
+## Evaluation
+
+| Test | Result | Interpretation |
+| --- | --- | --- |
+| UCI SMS holdout, 1,019 messages | Spam precision 94.87%, recall 93.28%, F1 0.941 | Binary SMS spam at threshold 0.5 |
+| Held-out confusion matrix | 111 spam detected, 8 missed, 6 false alerts, 894 legitimate messages correctly classified | After normalized deduplication and a stratified split |
+| Static email and text fixtures | 12 behavioral checks | Known examples covering sensitive requests, benign reminders, links, MIME metadata, scoring and parsing |
+
+The holdout uses messages from the same historical SMS collection as training and is English-language. It does not establish phishing accuracy, email recall, or operational false-positive rates. The overall triage policy has not been validated on a representative labeled email corpus.
+
+## Run locally
 
 ```bash
 pip install -r requirements.txt uvicorn
 python -m uvicorn api.index:app --reload
+python -m unittest discover -s tests -v
 ```
 
-Open http://localhost:8000 in a browser, or send a request.
+## Reproduce SMS training
 
-```bash
-curl -X POST http://localhost:8000/predict -H 'Content-Type: application/json' -d '{"text":"It started well, but the ending was terrible."}'
-```
-
-The API accepts up to 1,500 characters. GET /health verifies the model loaded. GET / serves the workbench to browsers and service metadata to JSON clients. The CLI uses the same artifact via `python predict.py`.
-
-## Training and evaluation
+Download the [UCI SMS Spam Collection](https://archive.ics.uci.edu/dataset/228/sms+spam+collection) by Tiago A. Almeida and José María Gómez Hidalgo (2012), [DOI](https://doi.org/10.24432/C5CC84). Training normalizes URLs and digits, removes duplicate normalized rows and conflicting labels, and uses a seeded stratified 80/20 split (4,076 training messages). The deployed artifact contains learned IDF values, coefficients and intercept. The trainer checks exported predictions against scikit-learn.
 
 ```bash
 pip install -r requirements-train.txt
-python train.py
-python evaluate.py
+python -m triage.train_sms /path/to/sms+spam+collection.zip
 ```
 
-The trained model uses 10,007 unique project examples and 1,975 Amazon/IMDb review sentences. Yelp is reserved as an unseen domain. The split removes normalized duplicate sentences, conflicting labels and rows overlapping the original training set. See [data attribution](data/README.md).
+## API
 
-| Evaluation | Inputs | Original accuracy | Updated accuracy | Original macro F1 | Updated macro F1 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Held-out Yelp reviews | 994 | 64.59% | 79.98% | 0.643 | 0.800 |
-| Project regression examples | 33 | 90.91% | 100.00% | 0.903 | 1.000 |
+- POST /triage/text accepts JSON with a text field.
+- POST /triage/email accepts raw bytes with Content-Type message/rfc822.
+- GET /health checks that the deployed classifier loads.
 
-Both columns evaluate the final model-plus-rules response. The baseline is the API pipeline from commit 6898740, fitted on its original training data. On Yelp, the updated pipeline correctly classified 394 of 495 negative and 401 of 499 positive reviews. The repository suite was used during development. It excludes three unsupported “unknown” cases and one overlapping binary example.
-
-The Yelp result measures review sentiment. Abuse, sarcasm, multilingual inputs and neutral text are outside the demonstrated accuracy. The training corpus contains many generated templates. Use separate human-labeled moderation data to measure toxicity performance.
-
-**Author** · [Anmol Rathod](https://www.linkedin.com/in/anmol-rathod-aabb13360)
+**Author** · Anmol Rathod
