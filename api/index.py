@@ -1,67 +1,51 @@
 from pathlib import Path
+import logging
 import sys
-import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
-app = FastAPI(title="ML Toxic Sentiment Detector API")
+from detector import classify_sentence
+from inference import load_model
+from preprocess import normalize_tokens
 
-MODEL = None
-MODEL_ERROR = None
-
+app = FastAPI(title="ML Toxic Sentiment Detector", version="2.0")
 try:
-    from train import create_model, load_data
-    from detector import classify_sentence
-    raw_x, y = load_data()
-    MODEL = create_model()
-    MODEL.fit(raw_x, y)
-except Exception as exc:
-    MODEL_ERROR = {
-        "type": type(exc).__name__,
-        "message": str(exc),
-        "traceback": traceback.format_exc().splitlines()[-12:],
-    }
+    MODEL = load_model()
+except (OSError, ValueError, KeyError):
+    logging.exception("Unable to load bundled sentiment model")
+    MODEL = None
 
 
 class PredictionRequest(BaseModel):
-    text: str
+    text: str = Field(max_length=1500)
 
 
 @app.get("/")
-def root():
-    return {
-        "service": "ML Toxic Sentiment Detector",
-        "status": "healthy" if MODEL is not None else "model_error",
-        "model": "in-memory classifier" if MODEL is not None else None,
-        "error": MODEL_ERROR,
-        "message": "POST JSON {\"text\":\"...\"} to /predict",
-    }
+def root(request: Request):
+    if "text/html" in request.headers.get("accept", ""):
+        return FileResponse(ROOT / "api" / "workbench.html")
+    return {**health(), "service": app.title, "message": 'POST JSON {"text":"..."} to /predict'}
 
 
 @app.get("/health")
 def health():
     if MODEL is None:
-        return {"status": "model_error", "error": MODEL_ERROR}
-    return {"status": "healthy", "model": "in-memory classifier"}
+        raise HTTPException(status_code=503, detail="Model unavailable")
+    return {"status": "healthy", "model": "bundled-tfidf-logreg-v2"}
 
 
 @app.post("/predict")
 def predict(request: PredictionRequest):
-    if MODEL is None:
-        raise HTTPException(status_code=503, detail=MODEL_ERROR or "Model unavailable.")
+    health()
     text = request.text.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Please enter some text.")
+    if not text or not any(any(c.isalpha() for c in t) for t in normalize_tokens(text)):
+        raise HTTPException(status_code=400, detail="Enter a sentence containing English words.")
     result = classify_sentence(text, model=MODEL)
-    return {
-        "text": text,
-        "prediction": result["label"],
-        "confidence": result["confidence"],
-        "model_probability": result.get("model_probability", {}),
-        "bad_terms": result.get("bad_terms", []),
-        "source": result.get("source", "ml_plus_rules"),
-    }
+    return {"text": text, "prediction": result["label"], "confidence": result["confidence"],
+            "model_probability": result["model_probability"], "bad_terms": result["bad_terms"],
+            "source": result["source"]}

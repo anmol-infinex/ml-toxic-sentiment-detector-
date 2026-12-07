@@ -1,5 +1,5 @@
 from detector import classify_sentence, find_bad_terms
-from train import load_model, predict
+from inference import load_model
 
 
 def find_bad_words(sentence):

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f5ef"><title>Sentiment Lab · Anmol Rathod</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#1c3029;font:16px/1.55 "DM Sans",system-ui,sans-serif}main,nav,footer{max-width:1060px;margin:auto;padding:0 28px}header{border-bottom:1px solid #d2d8cb}nav{height:70px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:750;letter-spacing:-.04em;display:flex;align-items:center;gap:10px}.mark{background:#244e41;color:#dbf794;width:32px;height:32px;display:grid;place-items:center;border-radius:9px}a{color:inherit;text-underline-offset:4px}nav a,footer{font-size:14px}.intro{margin:62px 0 32px}.intro h1{font:500 clamp(45px,8vw,83px)/1.04 Georgia,serif;letter-spacing:-.062em;margin:0 0 14px}.intro p{max-width:600px;color:#4e6057;margin:0}.desk{display:grid;grid-template-columns:1.12fr 1fr;gap:18px;align-items:stretch}.pane{border:1px solid #d2d8cb;border-radius:17px;background:#fffefa;padding:26px}label,h2{font-size:18px;font-weight:700;margin:0}.fieldhead,.resulthead{display:flex;align-items:center;justify-content:space-between;gap:6px}.count,small{font:12px/1.5 ui-monospace,monospace;color:#52655a}textarea{border:1px solid #a3b0a1;border-radius:10px;resize:vertical;width:100%;min-height:155px;background:#fffefa;color:inherit;padding:14px;font:inherit;margin:15px 0 10px}textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #709e46;outline-offset:3px}button{font:inherit;cursor:pointer}.examples{display:flex;flex-wrap:wrap;gap:6px}.examples button{font-size:12px;border-radius:16px;background:#f1f3e9;border:1px solid #d5ddcb;color:#334d3c;padding:5px 10px}.primary{margin-top:23px;padding:12px 19px;border:0;border-radius:9px;color:white;background:#244e41;font-weight:650}.primary:hover{background:#183e31}.primary:disabled{opacity:.65}.out{background:#193d33;color:#f6f8ef;border-color:#193d33;display:flex;flex-direction:column}.out small{color:#d0dece}.outcome{font:normal clamp(35px,5vw,55px)/1.1 Georgia,serif;letter-spacing:-.045em;margin:32px 0 12px}.out p{color:#deeadc;font-size:15px;margin:0}.track{height:10px;display:flex;background:#688373;border-radius:99px;overflow:hidden;margin:21px 0 7px}.track span{height:100%}.good{background:#c8e996}.bad{background:#f6b59f}.legend{display:flex;justify-content:space-between;font-size:12px}.details{border-top:1px solid #4a685a;margin-top:20px;padding-top:14px}.error{color:#962e23;margin:12px 0 0}.error:empty{display:none}footer{display:flex;justify-content:space-between;gap:16px;margin:35px auto;padding-top:18px;border-top:1px solid #d2d8cb;color:#53665b}footer span{font-size:13px}[hidden]{display:none!important}@media(max-width:720px){.desk{grid-template-columns:1fr}.intro{margin:38px 0 24px}.pane{padding:20px}.out{min-height:220px}main,nav,footer{padding-left:18px;padding-right:18px}footer{flex-wrap:wrap}}
+</style></head>
+<body><header><nav><div class="brand"><span class="mark" aria-hidden="true">∿</span>Sentiment Lab</div><a href="/docs">API docs ↗</a></nav></header>
+<main><section class="intro"><h1>Read the tone.</h1><p>Check an English sentence for positive, negative, or harmful language. See how the model scored it and which terms it flagged.</p></section>
+<div class="desk"><form class="pane" id="form"><div class="fieldhead"><label for="message">Your text</label><span class="count" id="count">0 / 1500</span></div>
+<textarea id="message" required maxlength="1500" placeholder="Type a sentence or try an example…"></textarea>
+<div class="examples" aria-label="Example sentences"><button type="button" data-text="Thank you for helping me.">Appreciation</button><button type="button" data-text="That was a cruel and hurtful thing to say.">Hostility</button><button type="button" data-text="It started well, but the ending was terrible.">Mixed tone</button></div>
+<button id="analyze" class="primary" type="submit">Analyze text →</button><p id="error" class="error" role="alert"></p></form>
+<section class="pane out" aria-live="polite" aria-atomic="true"><div class="resulthead"><h2>Analysis</h2><small>EN / binary</small></div><div id="outcome" class="outcome">Awaiting text</div><p id="summary">Your prediction will appear here.</p>
+<div id="scores" hidden><div class="track" aria-hidden="true"><span id="positive" class="good"></span><span id="negative" class="bad"></span></div><div class="legend"><span id="goodScore"></span><span id="badScore"></span></div><p class="details" id="terms"></p></div></section></div></main>
+<footer><span>TF-IDF + logistic regression · English sentiment</span><a href="https://github.com/anmol-infinex/ml-toxic-sentiment-detector-">Anmol Rathod · GitHub ↗</a></footer>
+<script>
+const el = id => document.getElementById(id);
+const message = el('message');
+let revision = 0;
+function changed() {
+  revision++;
+  el('count').textContent = message.value.length + ' / 1500';
+  el('error').textContent = '';
+  el('outcome').textContent = 'Awaiting text';
+  el('summary').textContent = 'Your prediction will appear here.';
+  el('scores').hidden = true;
+}
+message.addEventListener('input', changed);
+document.querySelectorAll('[data-text]').forEach(button => button.onclick = () => {
+  message.value = button.dataset.text; changed(); message.focus();
+});
+el('form').onsubmit = async event => {
+  event.preventDefault();
+  const current = revision;
+  const button = el('analyze');
+  button.disabled = true; button.textContent = 'Analyzing…';
+  el('error').textContent = ''; el('scores').hidden = true;
+  el('outcome').textContent = 'Analyzing…'; el('summary').textContent = '';
+  try {
+    const response = await fetch('/predict', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:message.value})});
+    if (current !== revision) return;
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw Error(typeof data.detail === 'string' ? data.detail : 'Prediction unavailable. Please try again.');
+    }
+    const data = await response.json();
+    if (current !== revision) return;
+    const good = Math.round(100 * data.model_probability.good);
+    el('outcome').textContent = data.prediction === 'good' ? 'Good' : 'Bad';
+    el('summary').textContent = 'Combined model and rule score: ' + Math.round(100 * data.confidence) + '%. Raw model scores below.';
+    el('positive').style.width = good + '%'; el('negative').style.width = (100-good) + '%';
+    el('goodScore').textContent = 'Good ' + good + '%'; el('badScore').textContent = 'Bad ' + (100-good) + '%';
+    el('terms').textContent = data.bad_terms.length ? 'Flagged terms: ' + data.bad_terms.join(', ') : 'No terms flagged by the rules.';
+    el('scores').hidden = false;
+  } catch (err) {
+    if (current === revision) { el('outcome').textContent = 'No result'; el('summary').textContent = ''; el('error').textContent = err.message; }
+  } finally { button.disabled = false; button.textContent = 'Analyze text →'; }
+};
+</script></body></html>

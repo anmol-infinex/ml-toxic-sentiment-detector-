@@ -1,4 +1,5 @@
 from difflib import get_close_matches
+from functools import lru_cache
 
 from preprocess import CONTRAST_WORDS, normalize_text, normalize_tokens
 from vocabulary import (
@@ -12,13 +13,26 @@ GOOD_WORD_SET = set(GOOD_WORDS)
 NEGATIONS = {"not", "no", "never"}
 
 
+PHRASES = [(normalize_text(phrase).split(), kind) for phrases, kind in (
+    (GOOD_PHRASES, "good_terms"), (BAD_PHRASES, "bad_terms"),
+    (INDIRECT_BAD_PHRASES, "indirect_bad_terms")) for phrase in sorted(phrases, key=len, reverse=True)]
+SEVERE = set(SEVERE_BAD_PHRASES)
+
+
+@lru_cache(maxsize=2048)
+def _similar_bad_word(token):
+    return get_close_matches(token, BAD_WORDS, n=1, cutoff=0.90) if 5 <= len(token) <= 18 else []
+
+
 def _add_unique(items, value):
     if value not in items:
         items.append(value)
 
 
 def _previous_window(tokens, index, size=3):
-    return tokens[max(0, index - size):index]
+    window = tokens[max(0, index - size):index]
+    last_contrast = _last_contrast_index(window)
+    return window[last_contrast + 1:]
 
 
 def _last_contrast_index(tokens):
@@ -28,7 +42,6 @@ def _last_contrast_index(tokens):
 
 def analyze_rules(sentence):
     """Extract rule signals. These support ML instead of replacing it."""
-    normalized_text = normalize_text(sentence)
     tokens = normalize_tokens(sentence)
     signals = {
         "bad_terms": [],
@@ -43,23 +56,17 @@ def analyze_rules(sentence):
     }
     contrast_index = _last_contrast_index(tokens)
 
-    for phrase in sorted(GOOD_PHRASES, key=len, reverse=True):
-        normalized_phrase = normalize_text(phrase)
-        if normalized_phrase and normalized_phrase in normalized_text:
-            _add_unique(signals["good_terms"], normalized_phrase)
-
-    for phrase in sorted(BAD_PHRASES, key=len, reverse=True):
-        normalized_phrase = normalize_text(phrase)
-        if normalized_phrase and normalized_phrase in normalized_text:
-            target = signals["severe_terms"] if normalized_phrase in SEVERE_BAD_PHRASES else signals["bad_terms"]
-            _add_unique(target, normalized_phrase)
-
-    # Check for indirect negativity / sarcasm patterns.
-    # These are multi-word phrases that single-token matching cannot catch.
-    for phrase in INDIRECT_BAD_PHRASES:
-        normalized_phrase = normalize_text(phrase)
-        if normalized_phrase and normalized_phrase in normalized_text:
-            _add_unique(signals["indirect_bad_terms"], normalized_phrase)
+    for parts, kind in PHRASES:
+        size = len(parts)
+        for start in range(len(tokens) - size + 1):
+            if tokens[start:start + size] != parts:
+                continue
+            if any(t in NEGATIONS for t in _previous_window(tokens, start)):
+                continue
+            phrase = " ".join(parts)
+            target = "severe_terms" if phrase in SEVERE else kind
+            _add_unique(signals[target], phrase)
+            break
 
     for index, token in enumerate(tokens):
         previous = _previous_window(tokens, index)
@@ -78,12 +85,14 @@ def analyze_rules(sentence):
         if token in GOOD_WORD_SET:
             if is_negated:
                 _add_unique(signals["negated_good_terms"], f"not {token}")
-            elif after_contrast:
-                _add_unique(signals["after_contrast_good_terms"], token)
+            else:
+                _add_unique(signals["good_terms"], token)
+                if after_contrast:
+                    _add_unique(signals["after_contrast_good_terms"], token)
             continue
 
-        if len(token) >= 5:
-            match = get_close_matches(token, BAD_WORDS, n=1, cutoff=0.86)
+        if len(token) >= 5 and not is_negated:
+            match = _similar_bad_word(token)
             if match:
                 _add_unique(signals["bad_terms"], match[0])
             else:
@@ -124,27 +133,23 @@ def classify_sentence(sentence, model=None):
     bad_score += min(0.70, 0.35 * len(signals["severe_terms"]))
     bad_score += min(0.35, 0.12 * len(signals["bad_terms"]))
     bad_score += min(0.50, 0.25 * len(signals["after_contrast_bad_terms"]))
-    bad_score += min(0.75, 0.75 * len(signals["negated_good_terms"]))
+    bad_score += 1.05 * bool(signals["negated_good_terms"])
     # Indirect negativity / sarcasm boost (capped to avoid over-riding ML)
     bad_score += min(0.7, 0.35 * len(signals["indirect_bad_terms"]))
     good_score += min(0.45, 0.35 * len(signals["good_terms"]))
     good_score += min(0.40, 0.20 * len(signals["after_contrast_good_terms"]))
-    good_score += min(0.75, 0.75 * len(signals["negated_bad_terms"]))
+    good_score += 1.05 * bool(signals["negated_bad_terms"])
 
     # Contrast amplification: if post-contrast bad terms dominate, penalize good.
     # In "A but B", B carries the dominant sentiment — amplify that signal.
     after_bad = len(signals["after_contrast_bad_terms"])
     after_good = len(signals["after_contrast_good_terms"])
-    # 🔥 Stronger contrast amplification
-    after_bad = len(signals["after_contrast_bad_terms"])
-    after_good = len(signals["after_contrast_good_terms"])
-
     if after_bad > after_good:
         bad_score *= 1.6
         good_score *= 0.8
     elif after_good > after_bad:
         good_score *= 1.6
-    bad_score *= 0.8
+        bad_score *= 0.8
     total = bad_score + good_score
     bad_confidence = bad_score / total if total else 0.5
     good_confidence = good_score / total if total else 0.5
@@ -155,29 +160,6 @@ def classify_sentence(sentence, model=None):
     else:
         label = "good"
         confidence = good_confidence
-
-    known_signal_count = sum(
-        len(signals[key])
-        for key in [
-            "bad_terms",
-            "severe_terms",
-            "good_terms",
-            "negated_bad_terms",
-            "negated_good_terms",
-            "after_contrast_bad_terms",
-            "after_contrast_good_terms",
-            "indirect_bad_terms",
-        ]
-    )
-    token_count = len(normalize_tokens(sentence))
-    unknown_ratio = len(signals["unknown_tokens"]) / token_count if token_count else 0.0
-
-    # Distinguish "unknown" (gibberish / unrecognizable) from "uncertain"
-    # (real words but model is not confident enough to commit).
-    # "unknown" is reserved for genuine gibberish: very high unknown-token
-    # ratio combined with very low ML confidence.
-    # Final decision now always returns either "bad" or "good".
-    # Do not fallback to "unknown" or "uncertain".
 
     bad_terms = signals["severe_terms"] + signals["bad_terms"] + signals["negated_good_terms"]
     if signals["indirect_bad_terms"]:

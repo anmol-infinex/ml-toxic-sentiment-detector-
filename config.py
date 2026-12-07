@@ -10,7 +10,7 @@ DATA_DIR = BASE_DIR / "data"
 TRAIN_FILE = str(BASE_DIR / "train.csv")
 TEST_FILE = str(BASE_DIR / "test.csv")
 MODEL_DIR = BASE_DIR / "models"
-MODEL_FILE = MODEL_DIR / "sentiment_model.joblib"
+MODEL_FILE = MODEL_DIR / "sentiment.json.gz"
 
 # Data config
 TEXT_COLUMN = "text"   # Column name containing your text data

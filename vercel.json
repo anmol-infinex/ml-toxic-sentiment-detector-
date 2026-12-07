@@ -1,1 +1,11 @@
-{"functions":{"api/index.py":{"maxDuration":60}}}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{models/sentiment.json.gz,api/workbench.html,detector.py,preprocess.py,vocabulary.py,inference.py}",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+}
