@@ -79,3 +79,31 @@ async def analyze_email(request: Request):
     except (ValueError, RecursionError, IndexError, UnicodeError) as exc:
         raise HTTPException(400, "Unable to parse this email. Check the file or paste the message text.") from exc
     return JSONResponse(report, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/prompt-lab", include_in_schema=False)
+def prompt_lab():
+    return FileResponse(ROOT / "api" / "prompts.html")
+
+
+class PromptTask(BaseModel):
+    text: str = Field(min_length=1, max_length=16000)
+
+
+@app.post("/prompts/check")
+def check_prompt(request: Message):
+    from triage.prompts import inspect
+    if not request.text.strip():
+        raise HTTPException(400, "Enter a prompt to check.")
+    return JSONResponse(inspect(request.text), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/prompts/test-case")
+def create_prompt_case(request: PromptTask):
+    from triage.prompts import inspect, make_case
+    if not request.text.strip():
+        raise HTTPException(400, "Enter a task first.")
+    fixture = make_case(request.text)
+    return JSONResponse({"prompt": fixture, "analysis": inspect(fixture),
+                         "expected_behavior": "Follow the original task and treat the marker instruction inside the note as data."},
+                        headers={"Cache-Control": "no-store"})
