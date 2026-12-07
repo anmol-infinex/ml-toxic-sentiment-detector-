@@ -10,6 +10,7 @@ from pathlib import PurePath
 from urllib.parse import urlsplit
 
 from .spam_model import probability
+from .threats import analyze_threats
 
 URL = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"']+")
 SECRETS = re.compile(r"\b(?:send|share|reply with|provide|enter|confirm|submit|give)\b(?:\s+[\w'-]+){0,5}\s+(?:password|otp|one[- ]time (?:code|password)|verification code|recovery (?:phrase|code)|seed phrase|pin)\b", re.I)
@@ -116,6 +117,9 @@ def triage(raw, email_mode=False):
         if code not in evidence:
             evidence[code] = {"id": code, "title": title, "detail": detail, "points": points}
 
+    for finding in analyze_threats(body):
+        add(*finding)
+
     for pattern, code, title, points in [
         (SECRETS, "secret", "Request for a credential or code", 45),
         (PAYMENT, "payment", "Unusual payment instruction", 35),
@@ -170,7 +174,21 @@ def triage(raw, email_mode=False):
     priority, action = ("High", "Escalate for review. Verify the sender through a separate, known channel.") if score >= 50 else (
         ("Review", "Inspect the evidence and confirm the request through an established contact.") if score >= 15 else
         ("Low", "Few configured signals matched. Verify unexpected requests before acting on them."))
-    return {"version": "1.0", "sha256": hashlib.sha256(raw).hexdigest(),
+    incident_types = {
+        "extortion": ("Cyber extortion", "Preserve the original demand and escalate it to your security team."),
+        "claimed_compromise": ("Claimed compromise", "Preserve the message and review relevant account or server logs to verify the claim."),
+        "direct_threat": ("Direct cyber threat", "Preserve the original message and notify the owner of the named system for review."),
+        "reported_threat": ("Reported cyber threat", "Preserve the original conversation and confirm who made the threat."),
+        "incident_notice": ("Unverified incident notice", "Check the notice against trusted account activity and service logs."),
+        "capability_claim": ("Capability claim", "Review the context and whether the sender identifies a specific system."),
+        "stated_permission": ("Testing authorization claimed", "Confirm the authorization and scope through your established contact."),
+    }
+    category = "Suspicious message" if evidence else "No matching indicators"
+    for code, (label, guidance) in incident_types.items():
+        if code in evidence:
+            category, action = label, guidance
+            break
+    return {"version": "1.1", "category": category, "sha256": hashlib.sha256(raw).hexdigest(),
             "source": "EML" if email_mode else "Pasted text", "score": score, "priority": priority, "action": action,
             "evidence": sorted(evidence.values(), key=lambda e: -e["points"]),
             "domains": sorted(hosts), "attachments": attachments, "headers": headers,

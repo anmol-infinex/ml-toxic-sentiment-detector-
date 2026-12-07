@@ -16,7 +16,7 @@ from preprocess import normalize_tokens
 from triage.analyze import triage
 from triage.spam_model import load as load_spam
 
-app = FastAPI(title="MailLens · Phishing triage", version="1.0")
+app = FastAPI(title="MailLens · Cyber threat triage", version="1.1")
 try:
     MODEL = load_model()
 except (OSError, ValueError, KeyError):
